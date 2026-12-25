@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SunPath — Solar Almanac &amp; Shadow Compass | Suraj ka rasta, ghadi ke saath</title>
+<meta name="description" content="SunPath is a solar almanac for your exact spot: drag the sun along its arc, get sunrise, golden hour, solar noon and sunset, a live shadow compass, day-length and photo-light planning. Real astronomy maths in your browser, no login.">
+<meta property="og:title" content="SunPath — Solar Almanac &amp; Shadow Compass">
+<meta property="og:description" content="Drag the sun across the sky. Sunrise, golden hour, shadow direction and photo light for your exact location and date.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c2b2e'/%3E%3Cpath d='M10 46a22 22 0 0 1 44 0' fill='none' stroke='%23e8a33d' stroke-width='4' stroke-dasharray='5 5'/%3E%3Ccircle cx='32' cy='26' r='9' fill='%23f2b544'/%3E%3Cpath d='M8 50h48' stroke='%23f4e3c1' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="mast-inner">
+    <div class="mast-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><path d="M8 48a24 24 0 0 1 48 0" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 5"/><circle class="mast-sun" cx="32" cy="25" r="9"/><path d="M6 52h52" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    </div>
+    <div class="mast-text">
+      <p class="mast-kicker">Solar almanac · Observatory plate No. 71</p>
+      <h1>SunPath</h1>
+      <p class="mast-sub">Suraj ka rasta, ghadi ke saath — drag the sun, read the light.</p>
+    </div>
+    <div class="mast-clock" aria-live="off">
+      <span id="clockTime">--:--</span>
+      <small id="clockDate">—</small>
+    </div>
+  </div>
+  <div class="mast-rule" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</header>
+
+<main class="wrap">
+  <!-- Location plate -->
+  <section class="plate loc-plate" aria-labelledby="locH">
+    <div class="plate-head">
+      <h2 id="locH"><span class="plate-no">I</span> Your observatory</h2>
+      <span class="loc-badge" id="locBadge">Panvel · preset</span>
+    </div>
+    <div class="chips" id="presetChips" role="group" aria-label="Preset places"></div>
+    <div class="loc-grid">
+      <label>Latitude <input id="latIn" type="number" step="0.0001" min="-89" max="89" value="18.9894" inputmode="decimal"></label>
+      <label>Longitude <input id="lonIn" type="number" step="0.0001" min="-180" max="180" value="73.1175" inputmode="decimal"></label>
+      <label>Date <input id="dateIn" type="date"></label>
+      <div class="loc-actions">
+        <button class="btn btn-sun" id="geoBtn" type="button">◎ Use my location</button>
+        <button class="btn btn-ghost" id="todayBtn" type="button">Today</button>
+      </div>
+    </div>
+    <p class="fine" id="geoNote">Geolocation is optional and never leaves your browser. Times use this device's timezone. Solar maths: NOAA approximation, accurate to about a minute.</p>
+  </section>
+
+  <!-- Sun arc -->
+  <section class="plate arc-plate" aria-labelledby="arcH">
+    <div class="plate-head">
+      <h2 id="arcH"><span class="plate-no">II</span> The sun's arc — drag it</h2>
+      <button class="btn btn-ghost btn-small" id="liveBtn" type="button" aria-pressed="true">● LIVE</button>
+    </div>
+    <div class="arc-stage" id="arcStage">
+      <svg id="arcSvg" viewBox="0 0 720 380" role="img" aria-label="Sun path arc. Drag the sun or use the time slider below.">
+        <defs>
+          <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffd97a" stop-opacity=".95"/>
+            <stop offset="45%" stop-color="#f2b544" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#f2b544" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g id="arcTicks"></g>
+        <path id="arcPath" fill="none"/>
+        <path id="arcDone" fill="none"/>
+        <g id="arcEvents"></g>
+        <line id="horizonLine" x1="30" y1="330" x2="690" y2="330"/>
+        <g id="horizonMarks"></g>
+        <g id="sunGroup" tabindex="0" role="slider" aria-label="Sun position time" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="720">
+          <circle id="sunHalo" r="46" fill="url(#sunGlow)"/>
+          <circle id="sunDisc" r="17"/>
+          <g id="sunRays"></g>
+        </g>
+        <text id="arcEast" x="46" y="358">EAST · sunrise side</text>
+        <text id="arcWest" x="674" y="358" text-anchor="end">WEST · sunset side</text>
+      </svg>
+      <div class="arc-readout">
+        <div class="read-main"><span id="readTime">--:--</span><small id="readPhase">—</small></div>
+        <div class="read-stats">
+          <div><b id="readAlt">—</b><span>altitude</span></div>
+          <div><b id="readAz">—</b><span>azimuth</span></div>
+          <div><b id="readDir">—</b><span>sun faces</span></div>
+        </div>
+      </div>
+    </div>
+    <label class="scrub-label" for="timeScrub">Time of day <span id="scrubHint">drag the sun, slide, or use ← → keys on the sun</span></label>
+    <input id="timeScrub" type="range" min="0" max="1439" step="1" value="720" aria-label="Time of day in minutes">
+    <div class="scrub-scale" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+  </section>
+
+  <div class="duo">
+    <!-- Ledger -->
+    <section class="plate" aria-labelledby="ledgerH">
+      <div class="plate-head"><h2 id="ledgerH"><span class="plate-no">III</span> Almanac ledger</h2></div>
+      <ol class="ledger" id="ledger"></ol>
+      <div class="daybar-wrap">
+        <div class="daybar" id="dayBar" role="img" aria-label="Day and night proportion bar"></div>
+        <p class="fine" id="dayBarText">—</p>
+      </div>
+    </section>
+
+    <!-- Shadow compass -->
+    <section class="plate" aria-labelledby="shadowH">
+      <div class="plate-head"><h2 id="shadowH"><span class="plate-no">IV</span> Shadow compass</h2></div>
+      <div class="compass-row">
+        <svg id="compassSvg" viewBox="0 0 220 220" role="img" aria-label="Compass showing sun direction and shadow direction">
+          <circle cx="110" cy="110" r="96" class="comp-ring"/>
+          <circle cx="110" cy="110" r="74" class="comp-ring faint"/>
+          <g id="compTicks"></g>
+          <g id="compCardinals"></g>
+          <line id="shadowLine" x1="110" y1="110" x2="110" y2="30"/>
+          <line id="sunLine" x1="110" y1="110" x2="110" y2="30"/>
+          <circle id="compSun" r="10"/>
+          <circle cx="110" cy="110" r="5" class="comp-centre"/>
+        </svg>
+        <div class="shadow-facts">
+          <p id="shadowText">—</p>
+          <label class="height-label">Object height
+            <span class="height-row"><input id="objHeight" type="range" min="1" max="30" step="1" value="2"> <b id="objHeightVal">2 m</b></span>
+          </label>
+          <p class="shadow-len" id="shadowLen">—</p>
+          <p class="fine">A stick, a building, you — shadow length = height ÷ tan(altitude). Direction is always opposite the sun.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="duo">
+    <!-- Photo light -->
+    <section class="plate" aria-labelledby="photoH">
+      <div class="plate-head"><h2 id="photoH"><span class="plate-no">V</span> Photo-light planner</h2></div>
+      <div class="verdict" id="verdict">
+        <span class="verdict-score" id="verdictScore">—</span>
+        <div><b id="verdictTitle">—</b><p id="verdictText">—</p></div>
+      </div>
+      <ul class="tips" id="photoTips"></ul>
+      <div class="jump-row">
+        <button class="btn btn-ghost" type="button" data-jump="goldenAM">Jump to golden morning</button>
+        <button class="btn btn-ghost" type="button" data-jump="goldenPM">Jump to golden evening</button>
+        <button class="btn btn-ghost" type="button" data-jump="noon">Solar noon</button>
+      </div>
+    </section>
+
+    <!-- Year -->
+    <section class="plate" aria-labelledby="yearH">
+      <div class="plate-head"><h2 id="yearH"><span class="plate-no">VI</span> The year in daylight</h2></div>
+      <div class="year-chart" id="yearChart" role="img" aria-label="Day length for each month"></div>
+      <p class="fine" id="yearText">—</p>
+      <div class="solstice" id="solstice"></div>
+    </section>
+  </div>
+
+  <!-- Saved spots -->
+  <section class="plate" aria-labelledby="savedH">
+    <div class="plate-head">
+      <h2 id="savedH"><span class="plate-no">VII</span> Saved observatories</h2>
+      <div class="head-actions">
+        <button class="btn btn-ghost btn-small" id="saveSpotBtn" type="button">Save this spot</button>
+        <button class="btn btn-ghost btn-small" id="copyBtn" type="button">Copy almanac</button>
+      </div>
+    </div>
+    <div class="saved-grid" id="savedGrid"></div>
+    <p class="empty" id="savedEmpty">No saved spots yet. Set a latitude/longitude you care about — home, a shoot location, a terrace — and save it here. Stored only in this browser.</p>
+  </section>
+
+  <footer class="foot">
+    <p><b>SunPath</b> · Project #71 in Siddhesh's 100 live projects · Astronomy computed locally (NOAA solar approximation) — no API, no login, location never uploaded.</p>
+    <p class="fine">Golden hour = sun between −4° and +6° altitude. Blue hour = −6° to −4°. Polar day/night handled honestly when the sun never rises or never sets.</p>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script defer src="gsap-enhance.js"></script>
+</body>
+</html>
